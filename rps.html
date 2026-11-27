@@ -1,0 +1,821 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 剪刀石頭布遊戲</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  font-family: Arial, "Microsoft JhengHei", sans-serif;
+  background: linear-gradient(135deg,#10172c,#263b65);
+  color: white;
+  text-align: center;
+}
+
+.container {
+  max-width: 900px;
+  margin: auto;
+}
+
+h1 {
+  font-size: 32px;
+  color: #70e1ff;
+}
+
+.panel {
+  background: rgba(255,255,255,.09);
+  border: 1px solid rgba(255,255,255,.15);
+  border-radius: 18px;
+  padding: 20px;
+  margin: 15px 0;
+}
+
+.camera-box {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  margin: auto;
+  background: #050505;
+  border-radius: 15px;
+  overflow: hidden;
+}
+
+video {
+  width: 100%;
+  display: block;
+  transform: scaleX(-1);
+  min-height: 200px;
+}
+
+.camera-label {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: rgba(0,0,0,.65);
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+
+button {
+  padding: 12px 20px;
+  margin: 6px;
+  border: none;
+  border-radius: 10px;
+  background: #19b9e8;
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:hover {
+  opacity: .8;
+}
+
+button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.green {
+  background: #16a36a;
+}
+
+.red {
+  background: #e34e60;
+}
+
+.game-area {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+
+.player-card {
+  background: rgba(255,255,255,.08);
+  border-radius: 15px;
+  padding: 20px 10px;
+}
+
+.gesture {
+  font-size: 75px;
+  margin: 15px 0;
+}
+
+.score {
+  font-size: 35px;
+  font-weight: bold;
+}
+
+.result {
+  font-size: 27px;
+  color: #ffe66d;
+  font-weight: bold;
+  margin: 20px;
+}
+
+.status {
+  color: #70e1ff;
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 15px;
+}
+
+th,td {
+  padding: 10px 5px;
+  border-bottom: 1px solid #52617d;
+}
+
+th {
+  color: #70e1ff;
+}
+
+#history {
+  overflow-x: auto;
+}
+
+@media(max-width:550px) {
+  body {
+    padding: 10px;
+  }
+
+  h1 {
+    font-size: 25px;
+  }
+
+  .gesture {
+    font-size: 55px;
+  }
+
+  .panel {
+    padding: 13px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>✊ AI 剪刀石頭布 ✌️</h1>
+<p>使用 AI 攝影機辨識你的手勢，與電腦進行對戰！</p>
+
+<div class="panel">
+  <h2>📷 手部攝影機</h2>
+
+  <div class="camera-box">
+    <video id="video" autoplay playsinline muted></video>
+    <div class="camera-label">AI 手勢辨識中</div>
+  </div>
+
+  <p class="status" id="cameraStatus">
+    請先啟動攝影機
+  </p>
+
+  <button id="cameraBtn" class="green" onclick="startCamera()">
+    開啟攝影機
+  </button>
+
+  <button onclick="switchCamera()">
+    切換前／後鏡頭
+  </button>
+
+  <button class="red" onclick="stopCamera()">
+    關閉攝影機
+  </button>
+</div>
+
+<div class="panel">
+
+<h2>🎮 遊戲對戰</h2>
+
+<div class="game-area">
+
+  <div class="player-card">
+    <h3>👤 玩家</h3>
+    <div class="gesture" id="playerGesture">❔</div>
+    <div id="playerText">等待辨識</div>
+    <div class="score" id="playerScore">0</div>
+  </div>
+
+  <div class="player-card">
+    <h3>🤖 電腦</h3>
+    <div class="gesture" id="computerGesture">❔</div>
+    <div id="computerText">等待出拳</div>
+    <div class="score" id="computerScore">0</div>
+  </div>
+
+</div>
+
+<div class="result" id="result">
+  等待開始遊戲
+</div>
+
+<p class="status" id="gameStatus">
+  按下開始遊戲，倒數後對攝影機出拳
+</p>
+
+<button class="green" id="startBtn" onclick="startRound()" disabled>
+  開始本局
+</button>
+
+<button class="red" onclick="resetGame()">
+  重置分數
+</button>
+
+</div>
+
+<div class="panel">
+
+<h2>🏆 遊戲統計</h2>
+
+<div class="game-area">
+  <div>
+    <p>勝利</p>
+    <div class="score" id="wins">0</div>
+  </div>
+
+  <div>
+    <p>失敗</p>
+    <div class="score" id="losses">0</div>
+  </div>
+
+  <div>
+    <p>平手</p>
+    <div class="score" id="draws">0</div>
+  </div>
+
+  <div>
+    <p>總局數</p>
+    <div class="score" id="total">0</div>
+  </div>
+</div>
+
+</div>
+
+<div class="panel">
+<h2>📋 最近 20 局紀錄</h2>
+
+<div id="history">
+<table>
+<thead>
+<tr>
+<th>局數</th>
+<th>玩家</th>
+<th>電腦</th>
+<th>結果</th>
+</tr>
+</thead>
+<tbody id="historyBody">
+</tbody>
+</table>
+</div>
+
+</div>
+
+<div class="panel">
+<h3>📝 手勢辨識規則</h3>
+<p>✌️ 剪刀：食指、中指伸出</p>
+<p>✊ 石頭：四指握拳</p>
+<p>✋ 布：五根手指全部伸出</p>
+</div>
+
+</div>
+
+<script type="module">
+
+import {
+  HandLandmarker,
+  FilesetResolver
+} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+const video = document.getElementById("video");
+
+let handLandmarker = null;
+let cameraStream = null;
+let cameraFacing = "environment";
+let cameraRunning = false;
+let lastVideoTime = -1;
+
+let playerScore = 0;
+let computerScore = 0;
+let wins = 0;
+let losses = 0;
+let draws = 0;
+let roundNumber = 0;
+let history = [];
+
+let gameWaiting = false;
+let gameBusy = false;
+let countdownTimer = null;
+let stableGesture = "";
+let stableCount = 0;
+
+const gestures = {
+  scissors: {
+    name: "剪刀",
+    emoji: "✌️"
+  },
+  rock: {
+    name: "石頭",
+    emoji: "✊"
+  },
+  paper: {
+    name: "布",
+    emoji: "✋"
+  }
+};
+
+// 載入 AI 手部辨識模型
+async function loadAI() {
+
+  if (handLandmarker) return;
+
+  document.getElementById("cameraStatus").innerText =
+    "正在載入 AI 手部辨識模型，請稍候...";
+
+  const vision = await FilesetResolver.forVisionTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+  );
+
+  handLandmarker = await HandLandmarker.createFromOptions(
+    vision,
+    {
+      baseOptions: {
+        modelAssetPath:
+          "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+        delegate: "GPU"
+      },
+      runningMode: "VIDEO",
+      numHands: 1
+    }
+  );
+}
+
+// 啟動攝影機
+window.startCamera = async function() {
+
+  try {
+
+    await loadAI();
+
+    if (cameraStream) {
+      cameraStream.getTracks().forEach(t => t.stop());
+    }
+
+    let constraints = {
+      audio: false,
+      video: {
+        facingMode: { ideal: cameraFacing },
+        width: { ideal: 640 },
+        height: { ideal: 480 }
+      }
+    };
+
+    cameraStream = await navigator.mediaDevices.getUserMedia(
+      constraints
+    );
+
+    video.srcObject = cameraStream;
+
+    await video.play();
+
+    cameraRunning = true;
+    lastVideoTime = -1;
+
+    document.getElementById("cameraStatus").innerText =
+      "攝影機已啟動，AI 正在辨識手勢";
+
+    document.getElementById("startBtn").disabled = false;
+
+    detectLoop();
+
+  } catch (error) {
+
+    console.error(error);
+
+    document.getElementById("cameraStatus").innerText =
+      "啟動失敗：" + error.message +
+      "。請確認 HTTPS、攝影機權限及網路連線。";
+
+  }
+
+};
+
+// 切換前後鏡頭
+window.switchCamera = async function() {
+
+  cameraFacing =
+    cameraFacing === "environment" ? "user" : "environment";
+
+  if (cameraRunning) {
+    await startCamera();
+  }
+
+};
+
+// 關閉攝影機
+window.stopCamera = function() {
+
+  cameraRunning = false;
+  gameWaiting = false;
+  gameBusy = false;
+
+  clearInterval(countdownTimer);
+
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(t => t.stop());
+    cameraStream = null;
+  }
+
+  video.srcObject = null;
+
+  document.getElementById("cameraStatus").innerText =
+    "攝影機已關閉";
+
+  document.getElementById("gameStatus").innerText =
+    "攝影機已關閉";
+
+  document.getElementById("startBtn").disabled = true;
+
+};
+
+// 計算兩個手部座標距離
+function distance(a, b) {
+
+  return Math.hypot(
+    a.x - b.x,
+    a.y - b.y
+  );
+
+}
+
+// 判斷手指伸直或彎曲
+function getGesture(landmarks) {
+
+  const wrist = landmarks[0];
+
+  // 食指、中指、無名指、小指
+  const index = landmarks[8].y < landmarks[6].y - 0.015;
+  const middle = landmarks[12].y < landmarks[10].y - 0.015;
+  const ring = landmarks[16].y < landmarks[14].y - 0.015;
+  const pinky = landmarks[20].y < landmarks[18].y - 0.015;
+
+  // 拇指伸直判斷
+  const thumb = distance(landmarks[4], landmarks[5]) >
+                distance(landmarks[3], landmarks[5]) * 1.15;
+
+  // 剪刀：只有食指與中指伸直
+  if (index && middle && !ring && !pinky) {
+    return "scissors";
+  }
+
+  // 布：五指全部伸直
+  if (index && middle && ring && pinky && thumb) {
+    return "paper";
+  }
+
+  // 石頭：四根手指彎曲
+  if (!index && !middle && !ring && !pinky) {
+    return "rock";
+  }
+
+  return null;
+
+}
+
+// AI 即時辨識
+function detectLoop() {
+
+  if (!cameraRunning) return;
+
+  if (
+    video.readyState >= 2 &&
+    video.currentTime !== lastVideoTime
+  ) {
+
+    lastVideoTime = video.currentTime;
+
+    const result = handLandmarker.detectForVideo(
+      video,
+      performance.now()
+    );
+
+    if (
+      result.landmarks &&
+      result.landmarks.length > 0
+    ) {
+
+      const gesture = getGesture(result.landmarks[0]);
+
+      if (gesture) {
+
+        document.getElementById("cameraStatus").innerText =
+          "辨識結果：" + gestures[gesture].name +
+          " " + gestures[gesture].emoji;
+
+        if (gameWaiting) {
+
+          if (gesture === stableGesture) {
+            stableCount++;
+          } else {
+            stableGesture = gesture;
+            stableCount = 1;
+          }
+
+          // 同一手勢連續辨識 8 次才確認
+          if (stableCount >= 8) {
+            finishRound(gesture);
+          }
+
+        }
+
+      } else {
+
+        stableGesture = "";
+        stableCount = 0;
+
+        document.getElementById("cameraStatus").innerText =
+          "偵測到手部，請出剪刀、石頭或布";
+
+      }
+
+    } else {
+
+      stableGesture = "";
+      stableCount = 0;
+
+      document.getElementById("cameraStatus").innerText =
+        "尚未偵測到手部，請把手放在鏡頭前";
+
+    }
+
+  }
+
+  requestAnimationFrame(detectLoop);
+
+}
+
+// 開始一局
+window.startRound = function() {
+
+  if (!cameraRunning || gameBusy) return;
+
+  gameBusy = true;
+  gameWaiting = false;
+
+  stableGesture = "";
+  stableCount = 0;
+
+  let count = 3;
+
+  document.getElementById("startBtn").disabled = true;
+
+  document.getElementById("playerGesture").innerText = "❔";
+  document.getElementById("computerGesture").innerText = "❔";
+
+  document.getElementById("playerText").innerText = "等待出拳";
+  document.getElementById("computerText").innerText = "等待出拳";
+
+  document.getElementById("result").innerText = "準備！";
+  document.getElementById("gameStatus").innerText =
+    "請在倒數結束時對著鏡頭出拳";
+
+  document.getElementById("result").innerText =
+    "倒數：" + count;
+
+  countdownTimer = setInterval(() => {
+
+    count--;
+
+    if (count > 0) {
+
+      document.getElementById("result").innerText =
+        "倒數：" + count;
+
+    } else {
+
+      clearInterval(countdownTimer);
+
+      gameWaiting = true;
+
+      document.getElementById("result").innerText =
+        "出拳！";
+
+      document.getElementById("gameStatus").innerText =
+        "AI 正在等待辨識你的手勢...";
+
+      // 15 秒內沒有辨識到手勢就結束本局
+      countdownTimer = setTimeout(() => {
+
+        if (gameWaiting) {
+
+          gameWaiting = false;
+          gameBusy = false;
+
+          document.getElementById("result").innerText =
+            "辨識逾時";
+
+          document.getElementById("gameStatus").innerText =
+            "沒有辨識到有效手勢，請重新開始";
+
+          document.getElementById("startBtn").disabled = false;
+
+        }
+
+      }, 15000);
+
+    }
+
+  }, 1000);
+
+};
+
+// 完成本局
+function finishRound(playerChoice) {
+
+  if (!gameWaiting) return;
+
+  gameWaiting = false;
+  clearTimeout(countdownTimer);
+
+  // 電腦隨機出拳
+  const choices = ["rock", "paper", "scissors"];
+
+  const computerChoice =
+    choices[Math.floor(Math.random() * choices.length)];
+
+  const player = gestures[playerChoice];
+  const computer = gestures[computerChoice];
+
+  document.getElementById("playerGesture").innerText =
+    player.emoji;
+
+  document.getElementById("computerGesture").innerText =
+    computer.emoji;
+
+  document.getElementById("playerText").innerText =
+    player.name;
+
+  document.getElementById("computerText").innerText =
+    computer.name;
+
+  let result = "";
+
+  if (playerChoice === computerChoice) {
+
+    result = "平手！";
+    draws++;
+
+  } else if (
+    (playerChoice === "rock" && computerChoice === "scissors") ||
+    (playerChoice === "scissors" && computerChoice === "paper") ||
+    (playerChoice === "paper" && computerChoice === "rock")
+  ) {
+
+    result = "🎉 玩家獲勝！";
+    wins++;
+    playerScore++;
+
+  } else {
+
+    result = "😢 電腦獲勝！";
+    losses++;
+    computerScore++;
+
+  }
+
+  roundNumber++;
+
+  document.getElementById("result").innerText = result;
+
+  document.getElementById("gameStatus").innerText =
+    "本局：" + player.name + " VS " + computer.name;
+
+  updateScore();
+
+  addHistory(
+    player.name,
+    computer.name,
+    result
+  );
+
+  gameBusy = false;
+
+  document.getElementById("startBtn").disabled = false;
+
+}
+
+// 更新分數
+function updateScore() {
+
+  document.getElementById("playerScore").innerText =
+    playerScore;
+
+  document.getElementById("computerScore").innerText =
+    computerScore;
+
+  document.getElementById("wins").innerText = wins;
+  document.getElementById("losses").innerText = losses;
+  document.getElementById("draws").innerText = draws;
+
+  document.getElementById("total").innerText =
+    roundNumber;
+
+}
+
+// 新增紀錄
+function addHistory(player, computer, result) {
+
+  history.unshift({
+    round: roundNumber,
+    player,
+    computer,
+    result
+  });
+
+  history = history.slice(0, 20);
+
+  const body = document.getElementById("historyBody");
+
+  body.innerHTML = "";
+
+  history.forEach(item => {
+
+    const tr = document.createElement("tr");
+
+    [
+      item.round,
+      item.player,
+      item.computer,
+      item.result
+    ].forEach(value => {
+
+      const td = document.createElement("td");
+      td.textContent = value;
+      tr.appendChild(td);
+
+    });
+
+    body.appendChild(tr);
+
+  });
+
+}
+
+// 重置遊戲
+window.resetGame = function() {
+
+  playerScore = 0;
+  computerScore = 0;
+  wins = 0;
+  losses = 0;
+  draws = 0;
+  roundNumber = 0;
+
+  history = [];
+
+  gameWaiting = false;
+  gameBusy = false;
+
+  clearInterval(countdownTimer);
+  clearTimeout(countdownTimer);
+
+  document.getElementById("historyBody").innerHTML = "";
+
+  document.getElementById("playerGesture").innerText = "❔";
+  document.getElementById("computerGesture").innerText = "❔";
+
+  document.getElementById("playerText").innerText = "等待辨識";
+  document.getElementById("computerText").innerText = "等待出拳";
+
+  document.getElementById("result").innerText = "遊戲已重置";
+
+  document.getElementById("gameStatus").innerText =
+    "按下開始遊戲，重新挑戰！";
+
+  document.getElementById("startBtn").disabled =
+    !cameraRunning;
+
+  updateScore();
+
+};
+
+</script>
+
+</body>
+</html>
